@@ -69,11 +69,19 @@ I dati in `/home` e `/var` vengono preservati.
 
 ## Stato dei test
 
-Questa è una beta: la variante è stata costruita da pacchetti Fedora verificati, ma **non tutto è stato provato su hardware**. Ancora da verificare:
+Questa è una beta: la variante è costruita da pacchetti Fedora verificati e **provata finora su un solo portatile** (AMD Ryzen 5 7530U, GPU `amdgpu`, 8 dicembre 2026). Non è stata ancora provata sul mini PC da salotto.
 
-- che la sessione compaia nel selettore di `plasmalogin` al login;
-- funzionamento del CEC e dell'audio HDMI sul mini PC di prova;
+**Verificato su quel portatile**
+- l'immagine firmata (cosign, workflow `build-bigscreen.yml`) si installa con `bootc switch`;
+- la sessione **Plasma Bigscreen** compare nel selettore di `plasmalogin` e si può entrare sia in Bigscreen sia nel desktop Plasma normale;
+- `ujust bigscreen-check` gira, trova la sessione e `/dev/uinput` scrivibile dall'utente;
+- `cec-client` è incluso in `libcec` e gira.
+
+**Non ancora verificato**
+- **HDMI-CEC**: sul portatile non è stato rilevato nessun adattatore (atteso, ha solo lo schermo integrato). Serve una prova su un mini PC collegato a una TV, con o senza adattatore USB;
+- audio su HDMI;
 - comportamento di Steam e delle app Flatpak dentro la sessione TV;
+- uso con gamepad;
 - impostazioni pensate per la TV (blocco schermo e sospensione).
 
 Man mano che i punti vengono provati, questa pagina viene aggiornata con l'esito.
