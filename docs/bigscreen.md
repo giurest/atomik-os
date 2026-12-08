@@ -1,0 +1,79 @@
+# Atomik OS — Variante Bigscreen (BETA)
+
+> ⚠️ **Variante sperimentale.** Può cambiare o essere rimossa senza preavviso. Non è nell'installer: si raggiunge con `bootc switch` (vedi sotto). Se un giorno venisse ritirata, chi la usa deve tornare a `atomik-puregaming`.
+
+La variante **bigscreen** estende `atomik-puregaming` con **Plasma Bigscreen**, l'interfaccia KDE pensata per TV e mini PC da salotto (HTPC): un lanciatore a schermo intero da usare a distanza. L'idea è avere un mini PC che faccia da console e da centro multimediale, con la potenza che l'hardware permette.
+
+Tutto ciò che è in `puregaming` (e quindi in `desktop`) è presente anche qui. La sessione TV è **in più**: la sessione Plasma normale resta disponibile.
+
+## Cosa aggiunge (verificato)
+
+Rispetto a `puregaming` l'immagine aggiunge solo pacchetti dai repository Fedora 45 (nessun COPR), circa 6 MiB:
+
+| Pacchetto | A cosa serve |
+|---|---|
+| `plasma-bigscreen` | La shell e le app di Bigscreen |
+| `plasma-bigscreen-wayland` | La voce di sessione "Plasma Bigscreen" nel login |
+| `plasma-nano` | Dipendenza della shell |
+| `libcec` | Supporto software HDMI-CEC |
+
+Se uno di questi pacchetti sparisse dai repository, la build fallisce: non esce un'immagine senza la sessione TV.
+
+### Regola udev per `/dev/uinput`
+
+Il pacchetto installa `40-uinput.rules`, che assegna a `/dev/uinput` il tag `uaccess`. In pratica l'utente della sessione locale attiva può creare dispositivi di input virtuali: Bigscreen lo usa per simulare tastiera e mouse a partire dal telecomando. Lo stesso permesso vale per qualunque programma lanciato da quell'utente (potrebbe iniettare input). È una modifica di sistema che riguarda solo questa variante.
+
+## Cosa NON fa (per ora)
+
+- **Non cambia kernel, driver o impostazioni di gioco**: sono quelli di `puregaming`.
+- **Non avvia Steam direttamente in stile console.** Bigscreen è un lanciatore di app; Steam si apre da lì come ogni altra app.
+- **Niente autologin sulla sessione TV**: al login scegli tu la sessione. L'autologin opzionale è in programma.
+- **Non è disponibile su NVIDIA**: parte da `puregaming` (AMD/Intel).
+- **Le app non sono tutte pensate per la TV.** Molte applicazioni Linux sono fatte per mouse e tastiera e possono essere scomode col telecomando.
+
+## Come si controlla
+
+Secondo il progetto Plasma Bigscreen: telecomando TV via HDMI-CEC, gamepad, tastiera e mouse, oppure il telefono con KDE Connect.
+
+**HDMI-CEC dipende dall'hardware.** `libcec` è solo la parte software. Molte GPU per PC non espongono il CEC sull'uscita HDMI e di solito serve un adattatore USB dedicato (ad esempio Pulse-Eight). Senza CEC il telecomando della TV non pilota Bigscreen, ma restano gamepad, tastiera/mouse e KDE Connect. Per sapere cosa vede il tuo PC:
+
+```bash
+ujust bigscreen-check
+```
+
+La ricetta è di sola lettura: controlla che la sessione sia installata, che `/dev/uinput` sia utilizzabile e se c'è un adattatore CEC.
+
+## Come usarla
+
+Due modi, entrambi forniti dal pacchetto Plasma Bigscreen:
+
+1. **Al login**: scegli la sessione **Plasma Bigscreen** nel selettore di sessione.
+2. **Da una sessione Plasma già aperta**: `plasma-bigscreen-swap-session` (o la voce di menu omonima) sostituisce la shell con quella di Bigscreen senza fare logout; rilanciato, torna al desktop normale. Per farlo salva l'ambiente in `~/.cache/plasma-bigscreen/saved-env` e avvia il gestore di input di Bigscreen.
+
+## Come provarla
+
+```bash
+sudo bootc switch ghcr.io/giurest/atomik-bigscreen:latest
+systemctl reboot
+```
+
+Per tornare indietro:
+
+```bash
+ujust rollback        # torna all'immagine precedente
+# oppure, per tornare in modo stabile a PureGaming:
+sudo bootc switch ghcr.io/giurest/atomik-puregaming:latest
+```
+
+I dati in `/home` e `/var` vengono preservati.
+
+## Stato dei test
+
+Questa è una beta: la variante è stata costruita da pacchetti Fedora verificati, ma **non tutto è stato provato su hardware**. Ancora da verificare:
+
+- che la sessione compaia nel selettore di `plasmalogin` al login;
+- funzionamento del CEC e dell'audio HDMI sul mini PC di prova;
+- comportamento di Steam e delle app Flatpak dentro la sessione TV;
+- impostazioni pensate per la TV (blocco schermo e sospensione).
+
+Man mano che i punti vengono provati, questa pagina viene aggiornata con l'esito.

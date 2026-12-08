@@ -1,0 +1,111 @@
+name: Build Atomik OS Bigscreen (beta)
+
+# Variante bigscreen (BETA): deriva da atomik-puregaming (FROM ghcr.io/giurest/atomik-puregaming:latest).
+# Workflow separato, cosi' la variante si puo' cestinare senza toccare la catena principale:
+#  - push sui file bigscreen            → rebuild mirato (sulla puregaming:latest gia' pubblicata)
+#  - fine di "Build Atomik OS Images"   → riallinea alla puregaming appena ricostruita
+#                                         (solo se la catena e' finita con successo, mai da pull request)
+#  - workflow_dispatch                  → build manuale
+# Niente schedule proprio: segue la catena, che si ricostruisce ogni domenica.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "containerfiles/Containerfile.bigscreen"
+      - "build_files_bigscreen/**"
+      - "files/fastfetch/bigscreen.jsonc"
+      - ".github/workflows/build-bigscreen.yml"
+      - "files/ujust/entrypoint-bigscreen.just"
+      - "files/ujust/bigscreen.just"
+  workflow_run:
+    workflows: ["Build Atomik OS Images"]
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+# Una sola build alla volta: se ne arriva un'altra mentre una gira, resta in coda
+# (senza annullare quella in corso, per non lasciare firma o push a meta').
+concurrency:
+  group: build-bigscreen
+  cancel-in-progress: false
+
+env:
+  IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-bigscreen:
+    name: Build bigscreen (beta)
+    runs-on: ubuntu-24.04
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event != 'pull_request')
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@cf1e78c50ca91e757bab3edc229027eebfc07871 # main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_REGISTRY }}/atomik-bigscreen
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+            type=schedule,pattern={{date 'YYYYMMDD'}}
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image
+        id: build
+        uses: redhat-actions/buildah-build@719e3c40d8af9790c23eca13f7daa339f2867034 # v3.1.0
+        with:
+          image: atomik-bigscreen
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          containerfiles: ./containerfiles/Containerfile.bigscreen
+          oci: true
+
+      - name: Push image
+        uses: redhat-actions/push-to-registry@94ade333c38ecc0e60e94785125d9a52ca423b37 # v3.0.0
+        id: push
+        with:
+          tags: ${{ steps.build.outputs.tags }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        if: github.event_name != 'pull_request'
+
+      - name: Sign the image
+        if: github.event_name != 'pull_request'
+        run: |
+          cosign sign --yes ${{ env.IMAGE_REGISTRY }}/atomik-bigscreen@${{ steps.push.outputs.digest }}
+        env:
+          COSIGN_EXPERIMENTAL: true

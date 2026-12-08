@@ -25,12 +25,16 @@ Distribuzione Linux immutabile basata su **Fedora Kinoite**, con **KDE Plasma** 
 | `atomik-puregaming` | `atomik-desktop` | Gaming ottimizzato (AMD/Intel) | ✅ Disponibile |
 | `atomik-puregaming-nvidia` | `atomik-desktop-nvidia` | Gaming ottimizzato con GPU NVIDIA | ✅ Disponibile |
 | `atomik-hypervisor` | `atomik-desktop` | Server di virtualizzazione (headless) | ✅ Disponibile |
+| `atomik-bigscreen` | `atomik-puregaming` | Mini PC da salotto: console e centro multimediale (Plasma Bigscreen) | 🧪 Beta |
 
 Le varianti `puregaming`, `desktop-nvidia`, `puregaming-nvidia` e `hypervisor` ereditano tutto da `atomik-desktop`. Le modifiche al desktop si propagano automaticamente a tutte le derivate.
+
+La variante `bigscreen` (beta) deriva da `atomik-puregaming`, quindi eredita anche tutto ciò che è in PureGaming. Non è nell'installer: si raggiunge con `bootc switch` (vedi la sua pagina).
 
 Per dettagli su ogni variante:
 - [🖥 Desktop](docs/desktop.md)
 - [🎮 PureGaming](docs/puregaming.md)
+- [📺 Bigscreen (beta)](docs/bigscreen.md)
 - [🖥 Hypervisor](docs/hypervisor.md)
 - [🖧 Server](docs/server.md)
 
@@ -137,6 +141,7 @@ atomik-os/
 ├── .github/workflows/
 │   ├── build.yml                        # Build immagini OCI desktop e derivate → ghcr.io
 │   ├── build-hypervisor.yml             # Build immagine hypervisor
+│   ├── build-bigscreen.yml              # Build immagine bigscreen (beta, dopo la catena)
 │   ├── build-server.yml                 # Build immagine server (VM di servizio)
 │   ├── build-server-qcow2.yml           # qcow2 base delle VM (manuale o tag server-v*)
 │   ├── build-php.yml                    # Build container PHP (atomik-php)
@@ -147,6 +152,7 @@ atomik-os/
 │   ├── Containerfile.puregaming         # FROM atomik-desktop
 │   ├── Containerfile.puregaming-nvidia  # FROM atomik-desktop-nvidia
 │   ├── Containerfile.hypervisor         # FROM atomik-desktop
+│   ├── Containerfile.bigscreen          # FROM atomik-puregaming (beta)
 │   └── Containerfile.server             # Immagine minimale per le VM di servizio
 ├── containerapps/php/                   # Container PHP (Apache) per il web server delle VM
 ├── install/
@@ -206,6 +212,7 @@ An immutable Linux distribution based on **Fedora Kinoite** with **KDE Plasma**.
 | `atomik-puregaming` | `atomik-desktop` | Optimized gaming (AMD/Intel) | ✅ Available |
 | `atomik-puregaming-nvidia` | `atomik-desktop-nvidia` | Optimized gaming with NVIDIA GPU | ✅ Available |
 | `atomik-hypervisor` | `atomik-desktop` | Virtualization server (headless) | ✅ Available |
+| `atomik-bigscreen` | `atomik-puregaming` | Living-room mini PC: console and media center (Plasma Bigscreen) | 🧪 Beta |
 
 ---
 

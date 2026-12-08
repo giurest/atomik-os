@@ -27,6 +27,13 @@ on:
       - "files/system/usr/share/atomik/libvirt/**"
       - "files/system/usr/share/atomik/cloud-init/**"
       - "files/system/usr/libexec/atomik/**"
+      # bigscreen (BETA, catena separata)
+      - "containerfiles/Containerfile.bigscreen"
+      - "build_files_bigscreen/**"
+      - "files/fastfetch/bigscreen.jsonc"
+      - ".github/workflows/build-bigscreen.yml"
+      - "files/ujust/entrypoint-bigscreen.just"
+      - "files/ujust/bigscreen.just"
       # container applicativi (catena separata)
       - "containerapps/**"
       - ".github/workflows/build-php.yml"
@@ -56,6 +63,13 @@ on:
       - "files/system/usr/share/atomik/libvirt/**"
       - "files/system/usr/share/atomik/cloud-init/**"
       - "files/system/usr/libexec/atomik/**"
+      # bigscreen (BETA, catena separata)
+      - "containerfiles/Containerfile.bigscreen"
+      - "build_files_bigscreen/**"
+      - "files/fastfetch/bigscreen.jsonc"
+      - ".github/workflows/build-bigscreen.yml"
+      - "files/ujust/entrypoint-bigscreen.just"
+      - "files/ujust/bigscreen.just"
       # container applicativi (catena separata)
       - "containerapps/**"
       - ".github/workflows/build-php.yml"
