@@ -14,7 +14,8 @@ Limiti dichiarati da Epic: Steam Deck e Steam Machine sono esclusi (mancano le f
 
 - **`atomik-puregaming` (AMD/Intel)**: provata, vedi la sezione "Provato su".
 - **`atomik-puregaming-nvidia` e `atomik-desktop-nvidia`: non supportate.** Il driver NVIDIA delle nostre immagini non è firmato con una chiave riconosciuta da Epic, e il controllo richiede che kernel e moduli siano firmati. Le ricette `ujust eac-*` ci sono anche lì, ma spiegano il motivo e `eac-enable` si rifiuta di partire.
-- Le altre varianti non includono queste ricette.
+- **`atomik-bigscreen`** (beta, derivata da puregaming): include le stesse ricette, così il launcher si può installare anche sul centro multimediale. Non è ancora stata provata su quella variante, vedi "Non verificato".
+- Le altre varianti (`atomik-desktop`, `atomik-hypervisor`, `atomik-server`) non includono queste ricette.
 
 ## Cosa serve
 
@@ -109,6 +110,7 @@ Risultato: il controllo del gioco passa, il gioco si avvia e sono state giocate 
 - La rimozione dell'anti-cheat (cancellare il file in `/var/lib/extensions` e rinfrescare le estensioni): non provata, quindi non documentata qui.
 - Hardware diverso: GPU AMD più vecchie o più recenti, grafica Intel, altre CPU, portatili.
 - Prestazioni e stabilità su sessioni lunghe.
-- La sessione Bigscreen e le altre varianti.
+- La variante Bigscreen: le ricette ci sono, ma né l'installazione del launcher né Fortnite sono stati provati lì, né l'uso con il gamepad dalla sessione TV.
+- Le altre varianti.
 
 Se lo provi su un altro hardware, i dati utili sono: modello di CPU e GPU, variante, esito di `ujust eac-check`, e cosa funziona o no.

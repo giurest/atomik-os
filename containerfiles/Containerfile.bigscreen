@@ -4,7 +4,7 @@ COPY build_files_bigscreen /
 FROM ghcr.io/giurest/atomik-puregaming:latest
 
 # UJUST common, environment, desktop-tools, ollama ereditati da desktop;
-# gaming.just ereditato da puregaming. Qui si aggiunge solo il modulo bigscreen.
+# gaming.just ed eac.just (più /usr/bin/atomik-eac) ereditati da puregaming. Qui si aggiunge solo il modulo bigscreen.
 COPY files/ujust/entrypoint-bigscreen.just /usr/share/atomik/justfile
 COPY files/ujust/bigscreen.just /usr/share/atomik/bigscreen.just
 
