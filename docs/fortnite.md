@@ -56,10 +56,10 @@ Elenca cosa verrà aggiunto, chiede conferma e usa `rpm-ostree kargs`. Poi riavv
 **4. Installa il launcher.** Scarica l'AppImage per Linux (Fedora) da [launcher.epicgames.com](https://launcher.epicgames.com) e passala alla ricetta, che la integra con Gear Lever:
 
 ```bash
-ujust epic-launcher-install ~/Downloads/EpicGamesLauncher-x86_64.AppImage
+ujust epic-launcher-install PERCORSO-DEL-FILE-SCARICATO
 ```
 
-Atomik non scarica il launcher al posto tuo. La ricetta mostra prima i requisiti; se non sono tutti soddisfatti chiede conferma (il launcher serve anche per altri giochi Epic) e non cancella il file scaricato.
+Atomik non scarica il launcher al posto tuo. La ricetta mostra prima i requisiti; se non sono tutti soddisfatti chiede conferma (il launcher serve anche per altri giochi Epic). Poi Gear Lever chiede una sua conferma e **sposta** il file in `~/AppImages`, creando la voce nel menu delle applicazioni; la ricetta controlla che il launcher compaia nell'elenco di Gear Lever e, se non c'è, lo segnala.
 
 **5. Avvia il launcher**, accedi e installa Fortnite (nel test circa 32 GB su disco, 29 GB da scaricare secondo il launcher). Secondo Epic, al primo avvio il gioco chiede di installare il servizio anti-cheat, e per farlo serve la password.
 

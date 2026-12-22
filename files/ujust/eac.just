@@ -34,7 +34,7 @@ epic-launcher-install APPIMAGE="":
         echo "Uso: ujust epic-launcher-install PERCORSO-DELL-APPIMAGE"
         echo ""
         echo "  1) Scarica l'AppImage per Linux (Fedora) da https://launcher.epicgames.com"
-        echo "  2) ujust epic-launcher-install ~/Downloads/EpicGamesLauncher-x86_64.AppImage"
+        echo "  2) ujust epic-launcher-install PERCORSO-DEL-FILE-SCARICATO"
         echo ""
         echo "Il launcher è software di Epic, in anteprima: Atomik non lo scarica al posto tuo."
         exit 1
@@ -44,8 +44,8 @@ epic-launcher-install APPIMAGE="":
         exit 1
     fi
     FILE="$(realpath "$APPIMAGE")"
-    case "$FILE" in
-        *.AppImage) ;;
+    case "${FILE,,}" in
+        *.appimage) ;;
         *)
             echo "✗ Il file non ha estensione .AppImage: $FILE"
             exit 1
@@ -54,7 +54,7 @@ epic-launcher-install APPIMAGE="":
     case "$FILE" in
         "$HOME"/*) ;;
         *)
-            echo "✗ Sposta il file sotto la tua cartella personale (per esempio ~/Downloads, che Gear Lever può leggere)."
+            echo "✗ Sposta il file sotto la tua cartella personale (Gear Lever non legge altrove): $FILE"
             exit 1
             ;;
     esac
@@ -80,9 +80,15 @@ epic-launcher-install APPIMAGE="":
     fi
 
     chmod +x "$FILE"
-    echo "→ Integrazione con Gear Lever..."
-    flatpak run it.mijorus.gearlever --integrate "$FILE"
+    echo "→ Integrazione con Gear Lever (ti chiederà una conferma)..."
+    flatpak run it.mijorus.gearlever --integrate "$FILE" || true
     echo ""
-    echo "✓ Epic Games Launcher integrato nel menu."
-    echo "  Il file scaricato non è stato cancellato: puoi eliminarlo."
-    echo "  Per Fortnite: ujust eac-check, poi ujust eac-enable se manca qualcosa."
+    if flatpak run it.mijorus.gearlever --list-installed 2>/dev/null | grep -qi 'epic games launcher'; then
+        echo "✓ Epic Games Launcher integrato: lo trovi nel menu delle applicazioni e in Gear Lever."
+        echo "  Gear Lever sposta il file in ~/AppImages: la copia scaricata non c'è più."
+        echo "  Per Fortnite: ujust eac-check, poi ujust eac-enable se manca qualcosa."
+    else
+        echo "✗ Il launcher non risulta tra le app di Gear Lever: l'integrazione non è riuscita"
+        echo "  (o l'hai annullata). Il file è ancora dove l'avevi messo: $FILE"
+        exit 1
+    fi
