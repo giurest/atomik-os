@@ -25,19 +25,61 @@ eac-disable:
 # Epic Games Launcher
 # ─────────────────────────────────────────────────────────────────────────────
 
-# [Gaming] Installa l'Epic Games Launcher da un'AppImage già scaricata (integrazione con Gear Lever)
+# [Gaming] Installa l'Epic Games Launcher da un'AppImage già scaricata (la cerca da sola; integrazione con Gear Lever)
 epic-launcher-install APPIMAGE="":
     #!/usr/bin/env bash
     set -euo pipefail
     APPIMAGE={{quote(APPIMAGE)}}
     if [ -z "$APPIMAGE" ]; then
-        echo "Uso: ujust epic-launcher-install PERCORSO-DELL-APPIMAGE"
-        echo ""
-        echo "  1) Scarica l'AppImage per Linux (Fedora) da https://launcher.epicgames.com"
-        echo "  2) ujust epic-launcher-install PERCORSO-DEL-FILE-SCARICATO"
-        echo ""
-        echo "Il launcher è software di Epic, in anteprima: Atomik non lo scarica al posto tuo."
-        exit 1
+        # Nessun argomento: cerca l'AppImage nelle cartelle dove di solito finisce.
+        shopt -s nullglob nocaseglob
+        declare -A SEEN=()
+        FOUND=()
+        DIRS=()
+        for KIND in DOWNLOAD DESKTOP; do
+            if command -v xdg-user-dir >/dev/null 2>&1; then DIRS+=("$(xdg-user-dir "$KIND")"); fi
+        done
+        DIRS+=("$HOME/Downloads" "$HOME/Scaricati" "$HOME/Desktop" "$HOME/Scrivania" "$HOME/Applications" "$HOME")
+        for D in "${DIRS[@]}"; do
+            [ -d "$D" ] || continue
+            for F in "$D"/*epic*launcher*.appimage; do
+                [ -f "$F" ] || continue
+                R="$(realpath "$F")"
+                if [ -z "${SEEN[$R]:-}" ]; then SEEN[$R]=1; FOUND+=("$R"); fi
+            done
+        done
+        shopt -u nocaseglob
+        case "${#FOUND[@]}" in
+            0)
+                echo "Non ho trovato l'AppImage del launcher nelle cartelle solite."
+                echo "Scaricala per Linux (Fedora) da https://launcher.epicgames.com"
+                echo "(Atomik non scarica il launcher al posto tuo)."
+                echo ""
+                read -e -r -p "Percorso del file (Tab completa, invio per annullare): " APPIMAGE || APPIMAGE=""
+                APPIMAGE="${APPIMAGE/#\~/$HOME}"
+                if [ -z "$APPIMAGE" ]; then echo "Annullato."; exit 1; fi
+                ;;
+            1)
+                echo "Trovato: ${FOUND[0]}"
+                read -r -p "Usare questo file? [S/n] " ANS || { echo ""; echo "Annullato."; exit 0; }
+                case "$ANS" in
+                    ""|s|S|si|SI|sì|y|Y) APPIMAGE="${FOUND[0]}" ;;
+                    *) echo "Annullato."; exit 0 ;;
+                esac
+                ;;
+            *)
+                echo "Ho trovato più file:"
+                I=1
+                for F in "${FOUND[@]}"; do echo "  $I) $F"; I=$((I + 1)); done
+                read -r -p "Quale usare? (numero, invio per annullare) " ANS || ANS=""
+                if [[ "$ANS" =~ ^[0-9]+$ ]] && [ "$ANS" -ge 1 ] && [ "$ANS" -le "${#FOUND[@]}" ]; then
+                    APPIMAGE="${FOUND[$((ANS - 1))]}"
+                else
+                    echo "Annullato."
+                    exit 0
+                fi
+                ;;
+        esac
     fi
     if [ ! -f "$APPIMAGE" ]; then
         echo "✗ File non trovato: $APPIMAGE"
@@ -83,7 +125,8 @@ epic-launcher-install APPIMAGE="":
     echo "→ Integrazione con Gear Lever (ti chiederà una conferma)..."
     flatpak run it.mijorus.gearlever --integrate "$FILE" || true
     echo ""
-    if flatpak run it.mijorus.gearlever --list-installed 2>/dev/null | grep -qi 'epic games launcher'; then
+    INSTALLED="$(flatpak run it.mijorus.gearlever --list-installed 2>/dev/null || true)"
+    if grep -qi 'epic games launcher' <<< "$INSTALLED"; then
         echo "✓ Epic Games Launcher integrato: lo trovi nel menu delle applicazioni e in Gear Lever."
         echo "  Gear Lever sposta il file in ~/AppImages: la copia scaricata non c'è più."
         echo "  Per Fortnite: ujust eac-check, poi ujust eac-enable se manca qualcosa."
