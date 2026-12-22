@@ -1,0 +1,292 @@
+#!/usr/bin/env bash
+# atomik-eac — controllo e configurazione dei requisiti di Easy Anti-Cheat Linux v2
+# (richiesto da Fortnite su Linux, in beta). Il sistema non viene modificato se non
+# con `enable` e `disable`, che mostrano cosa cambiano, chiedono conferma e usano
+# `rpm-ostree kargs`. Dettagli e limiti: docs/fortnite.md
+#
+# Uso: atomik-eac check | enable | disable | is-nvidia
+set -euo pipefail
+
+# Solo per i test: prefisso per /proc, /sys e /usr (in produzione è vuoto).
+ROOT="${ATOMIK_EAC_ROOT:-}"
+UID_NOW="${ATOMIK_EAC_UID:-$(id -u)}"
+
+# Argomenti kernel richiesti dal controllo di Epic (intel_iommu=on è richiesto
+# dal gioco anche su CPU AMD, dove non ha effetto).
+KARGS=(
+    "lockdown=integrity"
+    "iommu.passthrough=0"
+    "intel_iommu=on"
+    "sysctl.kernel.kexec_load_disabled=1"
+)
+
+N_OK=0
+N_KO=0
+N_NA=0
+ok() { printf '  ✓ %-17s %s\n' "$1" "$2"; N_OK=$((N_OK + 1)); }
+ko() { printf '  ✗ %-17s %s\n' "$1" "$2"; N_KO=$((N_KO + 1)); }
+na() { printf '  ? %-17s %s\n' "$1" "$2"; N_NA=$((N_NA + 1)); }
+
+# Contenuto di un file (vuoto se non leggibile)
+read_file() {
+    if [ -r "$ROOT$1" ]; then cat "$ROOT$1" 2>/dev/null || true; fi
+}
+
+is_nvidia() {
+    [ -e "$ROOT/usr/lib/bootc/kargs.d/00-nvidia.toml" ] && return 0
+    grep -q '^nvidia ' "$ROOT/proc/modules" 2>/dev/null
+}
+
+# Vero se l'argomento è presente nella riga di comando del kernel in uso
+cmdline_has() {
+    local line
+    line="$(read_file /proc/cmdline)"
+    case " $line " in
+        *" $1 "*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+check() {
+    N_OK=0
+    N_KO=0
+    N_NA=0
+    local sb tainted tpm n_groups lock kx lsm k
+    local missing=()
+
+    echo "Requisiti di Easy Anti-Cheat Linux v2 (Fortnite, beta)"
+    echo ""
+
+    # 1) Secure Boot
+    if command -v mokutil >/dev/null 2>&1; then
+        sb="$(mokutil --sb-state 2>&1 | head -n 1 || true)"
+        case "$sb" in
+            *"SecureBoot enabled"*) ok "Secure Boot" "attivo" ;;
+            *"SecureBoot disabled"*) ko "Secure Boot" "disattivato (si attiva dal firmware)" ;;
+            *) na "Secure Boot" "${sb:-stato non leggibile}" ;;
+        esac
+    else
+        na "Secure Boot" "mokutil non trovato"
+    fi
+
+    # 2) Kernel e moduli firmati: si controlla che non sia caricato nessun modulo
+    #    esterno (bit 12) o non firmato (bit 13) nel kernel in uso
+    if [ -r "$ROOT/proc/sys/kernel/tainted" ]; then
+        tainted="$(read_file /proc/sys/kernel/tainted)"
+        if [ $((tainted & (4096 | 8192))) -ne 0 ]; then
+            ko "Moduli firmati" "caricati moduli esterni al kernel o non firmati"
+        else
+            ok "Moduli firmati" "nessun modulo esterno o non firmato caricato"
+        fi
+    else
+        na "Moduli firmati" "stato del kernel non leggibile"
+    fi
+
+    # 3) TPM 2.0
+    tpm="$(read_file /sys/class/tpm/tpm0/tpm_version_major)"
+    case "$tpm" in
+        2) ok "TPM 2.0" "presente" ;;
+        "") ko "TPM 2.0" "non trovato (si abilita dal firmware)" ;;
+        *) ko "TPM 2.0" "versione $tpm" ;;
+    esac
+
+    # 4) Measured Boot: il firmware deve aver registrato le misure
+    if [ -e "$ROOT/sys/kernel/security/tpm0/binary_bios_measurements" ]; then
+        ok "Measured Boot" "registro delle misure presente"
+    elif [ "$UID_NOW" -ne 0 ]; then
+        na "Measured Boot" "non verificabile senza root"
+    else
+        ko "Measured Boot" "registro delle misure assente"
+    fi
+
+    # 5) IOMMU attivo
+    n_groups=0
+    if [ -d "$ROOT/sys/kernel/iommu_groups" ]; then
+        n_groups="$(find "$ROOT/sys/kernel/iommu_groups" -mindepth 1 -maxdepth 1 | wc -l)"
+    fi
+    if [ "$n_groups" -gt 0 ]; then
+        ok "IOMMU" "attivo ($n_groups gruppi)"
+    else
+        ko "IOMMU" "non attivo (si abilita dal firmware)"
+    fi
+
+    # 6) Kernel lockdown
+    lock="$(read_file /sys/kernel/security/lockdown)"
+    case "$lock" in
+        *"[integrity]"*) ok "Lockdown" "attivo (integrity)" ;;
+        *"[confidentiality]"*) ok "Lockdown" "attivo (confidentiality)" ;;
+        "") na "Lockdown" "non leggibile" ;;
+        *) ko "Lockdown" "non attivo" ;;
+    esac
+
+    # 7) kexec disattivato
+    kx="$(read_file /proc/sys/kernel/kexec_load_disabled)"
+    case "$kx" in
+        1) ok "kexec" "disattivato" ;;
+        "") na "kexec" "non leggibile" ;;
+        *) ko "kexec" "attivo" ;;
+    esac
+
+    # 8) BPF Linux Security Module
+    lsm="$(read_file /sys/kernel/security/lsm)"
+    case ",$lsm," in
+        *,bpf,*) ok "BPF LSM" "attivo" ;;
+        ",,") na "BPF LSM" "non leggibile" ;;
+        *) ko "BPF LSM" "non attivo" ;;
+    esac
+
+    # Argomenti kernel richiesti dal controllo del gioco
+    if [ -r "$ROOT/proc/cmdline" ]; then
+        for k in "${KARGS[@]}"; do
+            cmdline_has "$k" || missing+=("$k")
+        done
+        if [ "${#missing[@]}" -eq 0 ]; then
+            ok "Argomenti kernel" "tutti e ${#KARGS[@]} presenti"
+        else
+            if is_nvidia; then
+                ko "Argomenti kernel" "mancano: ${missing[*]}"
+            else
+                ko "Argomenti kernel" "mancano: ${missing[*]} (ujust eac-enable)"
+            fi
+        fi
+    else
+        na "Argomenti kernel" "riga di comando non leggibile"
+    fi
+
+    echo ""
+    local ss
+    ss="$(systemd-sysext status 2>/dev/null || true)"
+    case "$ss" in
+        *easyanticheat_eos*)
+            echo "  · Servizio anti-cheat: installato (estensione di sistema easyanticheat_eos)" ;;
+        *)
+            echo "  · Servizio anti-cheat: non installato (lo installa Fortnite al primo avvio, chiedendo la password)" ;;
+    esac
+
+    if is_nvidia; then
+        echo "  · Variante NVIDIA: il driver non è firmato con una chiave riconosciuta da Epic,"
+        echo "    quindi Fortnite non è supportato su questa variante."
+        local any=0
+        for k in "${KARGS[@]}"; do
+            if cmdline_has "$k"; then any=1; fi
+        done
+        if [ "$any" -eq 1 ]; then
+            echo "  ⚠ Sono attivi argomenti kernel dell'anti-cheat: con un driver NVIDIA non firmato"
+            echo "    possono impedirne il caricamento. Rimuovili con: ujust eac-disable"
+        fi
+    fi
+
+    echo ""
+    echo "  Risultato: $N_OK ok, $N_KO da sistemare, $N_NA non verificabili."
+    echo "  Il controllo definitivo lo fa il gioco all'avvio."
+    [ "$N_KO" -eq 0 ]
+}
+
+need_rpm_ostree() {
+    if ! command -v rpm-ostree >/dev/null 2>&1; then
+        echo "✗ rpm-ostree non trovato." >&2
+        exit 1
+    fi
+}
+
+enable() {
+    if is_nvidia; then
+        cat >&2 <<'EOF'
+✗ Questa è una variante NVIDIA: Fortnite non è supportato qui.
+  Il driver NVIDIA non è firmato con una chiave riconosciuta da Epic e, con
+  lockdown=integrity, un modulo non firmato non viene caricato: questi argomenti
+  potrebbero impedire il caricamento del driver. Non è stato modificato nulla.
+EOF
+        exit 2
+    fi
+    need_rpm_ostree
+
+    cat <<'EOF'
+Argomenti kernel che verranno aggiunti (facoltativi, si tolgono con `ujust eac-disable`):
+
+  lockdown=integrity
+      Il kernel rifiuta i moduli non firmati e alcuni accessi diretti all'hardware,
+      anche a root (per esempio /dev/mem e /dev/port).
+  sysctl.kernel.kexec_load_disabled=1
+      Disattiva kexec (caricare un altro kernel senza riavviare).
+  iommu.passthrough=0
+      Il traffico DMA dei dispositivi passa dalla traduzione dell'IOMMU.
+  intel_iommu=on
+      Su CPU Intel attiva l'IOMMU; su CPU AMD non ha effetto, ma il controllo del
+      gioco lo richiede.
+
+Da qui non si attivano Secure Boot, TPM 2.0 e IOMMU: si abilitano dal firmware.
+Gli argomenti restano anche se cambi variante: prima di passare a una variante
+NVIDIA esegui `ujust eac-disable`.
+
+EOF
+    local ans=""
+    read -rp "Applicare? [y/N] " ans || ans=""
+    case "$ans" in
+        y | Y | s | S | si | SI | sì) ;;
+        *)
+            echo "Annullato."
+            exit 0
+            ;;
+    esac
+
+    local args=() k
+    for k in "${KARGS[@]}"; do
+        args+=("--append-if-missing=$k")
+    done
+    sudo rpm-ostree kargs "${args[@]}"
+    echo ""
+    echo "✓ Argomenti in coda per il prossimo avvio. Riavvia, poi controlla con: ujust eac-check"
+}
+
+disable() {
+    need_rpm_ostree
+
+    cat <<'EOF'
+Verranno tolti questi argomenti kernel, se presenti:
+
+  lockdown=integrity
+  sysctl.kernel.kexec_load_disabled=1
+  iommu.passthrough=0
+  intel_iommu=on
+
+Se uno di questi ti serviva per altro (per esempio l'IOMMU per le macchine
+virtuali), dovrai rimetterlo a mano.
+Restano invece il servizio anti-cheat e il launcher; Secure Boot si disattiva
+solo dal firmware.
+
+EOF
+    local ans=""
+    read -rp "Rimuovere? [y/N] " ans || ans=""
+    case "$ans" in
+        y | Y | s | S | si | SI | sì) ;;
+        *)
+            echo "Annullato."
+            exit 0
+            ;;
+    esac
+
+    local args=() k
+    for k in "${KARGS[@]}"; do
+        args+=("--delete-if-present=$k")
+    done
+    sudo rpm-ostree kargs "${args[@]}"
+    echo ""
+    echo "✓ Argomenti tolti al prossimo avvio. Riavvia per applicare."
+}
+
+usage() {
+    echo "Uso: atomik-eac check | enable | disable | is-nvidia"
+}
+
+case "${1:-check}" in
+    check) check ;;
+    enable) enable ;;
+    disable) disable ;;
+    is-nvidia) is_nvidia ;;
+    -h | --help | help) usage ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+esac

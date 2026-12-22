@@ -47,6 +47,19 @@ Su Wayland la vista **Desktop** di SteamVR, quella che mostra lo schermo del PC 
 - **Cambio di monitor o di scheda video**: il permesso ricordato può non essere più valido e la richiesta di condivisione può ricomparire.
 - **Remote Play**: l'opzione `-pipewire` può dare problemi su alcuni sistemi, per questo non è attiva di default.
 
+## Fortnite (beta)
+
+Epic ha aperto una beta di Fortnite su Linux con Easy Anti-Cheat v2, che richiede Secure Boot, TPM 2.0 e un kernel configurato in modo più restrittivo. Su Atomik è provato su **una sola macchina AMD** con `puregaming`; le varianti NVIDIA non sono supportate. Le ricette sono facoltative e non cambiano nulla se non le lanci:
+
+```bash
+ujust eac-check              # controlla i requisiti (sola lettura)
+ujust eac-enable             # aggiunge gli argomenti kernel richiesti (chiede conferma)
+ujust eac-disable            # li toglie
+ujust epic-launcher-install  # integra l'AppImage dell'Epic Games Launcher già scaricata
+```
+
+Procedura, limiti e cosa non abbiamo verificato: [docs/fortnite.md](fortnite.md).
+
 ## Varianti NVIDIA e Secure Boot
 
 Il driver NVIDIA proprietario non è firmato per Secure Boot. Per usarlo,

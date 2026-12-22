@@ -34,6 +34,7 @@ La variante `bigscreen` (beta) deriva da `atomik-puregaming`, quindi eredita anc
 Per dettagli su ogni variante:
 - [🖥 Desktop](docs/desktop.md)
 - [🎮 PureGaming](docs/puregaming.md)
+- [🎯 Fortnite su PureGaming (beta)](docs/fortnite.md)
 - [📺 Bigscreen (beta)](docs/bigscreen.md)
 - [🖥 Hypervisor](docs/hypervisor.md)
 - [🖧 Server](docs/server.md)

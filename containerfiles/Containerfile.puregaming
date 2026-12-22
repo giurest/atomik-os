@@ -6,6 +6,7 @@ FROM ghcr.io/giurest/atomik-desktop:latest
 # UJUST common, environment, desktop-tools ereditati da desktop
 COPY files/ujust/entrypoint-puregaming.just /usr/share/atomik/justfile
 COPY files/ujust/gaming.just /usr/share/atomik/gaming.just
+COPY files/ujust/eac.just /usr/share/atomik/eac.just
 
 # ── Metadata ──────────────────────────────────────────────────────────────────
 LABEL org.opencontainers.image.title="Atomik OS PureGaming"
@@ -59,6 +60,10 @@ COPY files/system/usr/bin/atomik-steam-vr /usr/bin/atomik-steam-vr
 COPY files/system/usr/share/applications/steam-vr.desktop \
      /usr/share/applications/steam-vr.desktop
 RUN chmod +x /usr/bin/atomik-steam-vr
+
+# ── Fortnite (beta): controllo requisiti di Easy Anti-Cheat Linux v2 (ujust eac-*) ──
+COPY files/system/usr/bin/atomik-eac /usr/bin/atomik-eac
+RUN chmod +x /usr/bin/atomik-eac
 
 # ── Lint finale ───────────────────────────────────────────────────────────────
 RUN bootc container lint
